@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5 col-xl-4">
+        <div class="glass-card p-4 p-md-5 text-center">
+            <div class="auth-icon mx-auto">
+                <i class="bi {{ 'bi-person-plus-fill' if is_register else 'bi-shield-lock-fill' }}"></i>
+            </div>
+            
+            <h2 class="mb-4 fw-bold text-gradient">{{ 'Join the Vault' if is_register else 'Secure Login' }}</h2>
+            <p class="text-muted small mb-4">{{ 'Create your secure account to start protecting your data.' if is_register else 'Enter your credentials to access your encrypted vault.' }}</p>
+
+            <form method="POST" action="{{ url_for('register') if is_register else url_for('login') }}">
+                <div class="mb-4 text-start">
+                    <label for="username" class="form-label">Username</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-person text-secondary"></i></span>
+                        <input type="text" class="form-control" id="username" name="username" placeholder="Enter username" required>
+                    </div>
+                </div>
+
+                <div class="mb-4 text-start">
+                    <label for="password" class="form-label">Password</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-key text-secondary"></i></span>
+                        <input type="password" class="form-control" id="password" name="password" placeholder="Enter password" required>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-premium w-100 py-3 mb-4 mt-2">
+                    {{ 'Initialize Account' if is_register else 'Unlock Vault' }}
+                </button>
+            </form>
+
+            <div class="pt-3 border-top border-secondary border-opacity-25 mt-2">
+                {% if is_register %}
+                    <p class="mb-0 text-muted small">Already a member? <a href="{{ url_for('login') }}" class="text-secondary fw-bold text-decoration-none hover-glow">Login instead</a></p>
+                {% else %}
+                    <p class="mb-0 text-muted small">New specialized agent? <a href="{{ url_for('register') }}" class="text-secondary fw-bold text-decoration-none hover-glow">Initialize Account</a></p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

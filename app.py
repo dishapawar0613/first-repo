@@ -4,7 +4,7 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from database import get_db_connection
 from security import generate_sha256, encrypt_file, decrypt_file, generate_sha256_from_bytes
-import io
+import base64
 
 app = Flask(__name__)
 app.secret_key = 'super_secret_session_key' # for session management like flash messages
@@ -70,7 +70,7 @@ def logout():
     return redirect(url_for('login'))
 
 
-# --- UPLOAD AND DOWNLOAD ROUTES ---
+# --- VAULT ROUTES ---
 
 @app.route('/dashboard')
 def dashboard():
@@ -78,21 +78,24 @@ def dashboard():
         return redirect(url_for('login'))
         
     conn = get_db_connection()
-    images = conn.execute('''
-        SELECT Images.*, Users.username 
-        FROM Images 
-        JOIN Users ON Images.user_id = Users.id 
-        ORDER BY upload_date DESC
+    items = conn.execute('''
+        SELECT Vault.*, Users.username 
+        FROM Vault 
+        JOIN Users ON Vault.user_id = Users.id 
+        ORDER BY upload_time DESC
     ''').fetchall()
     conn.close()
     
-    return render_template('dashboard.html', images=images, current_user=session['username'])
+    return render_template('dashboard.html', items=items, current_user=session['username'])
 
-@app.route('/upload', methods=['POST'])
+@app.route('/upload_image', methods=['GET', 'POST'])
 def upload_image():
     if 'user_id' not in session:
         return redirect(url_for('login'))
         
+    if request.method == 'GET':
+        return render_template('upload_image.html')
+
     if 'file' not in request.files:
         flash('No file part', 'danger')
         return redirect(request.url)
@@ -102,17 +105,15 @@ def upload_image():
     
     if file.filename == '':
         flash('No selected file', 'danger')
-        return redirect(url_for('dashboard'))
+        return redirect(request.url)
         
     if not secret_key:
         flash('Secret key is required for encryption!', 'danger')
-        return redirect(url_for('dashboard'))
+        return redirect(request.url)
 
     if file:
         filename = secure_filename(file.filename)
         temp_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-        
-        # Save original file temporarily
         file.save(temp_path)
         
         # 1. Generate SHA-256 Hash of original image
@@ -122,74 +123,120 @@ def upload_image():
             # 2. Encrypt Image using AES
             encrypted_file_path = encrypt_file(temp_path, secret_key)
             
-            # 3. Store in Database
+            # 3. Store in Database (storing path as encrypted_data for images)
             conn = get_db_connection()
             cursor = conn.cursor()
             cursor.execute(
-                "INSERT INTO Images (user_id, filename, encrypted_image_path, hash_value) VALUES (?, ?, ?, ?)",
-                (session['user_id'], filename, encrypted_file_path, file_hash)
+                "INSERT INTO Vault (user_id, data_type, original_filename, encrypted_data, sha256_hash) VALUES (?, ?, ?, ?, ?)",
+                (session['user_id'], 'image', filename, encrypted_file_path, file_hash)
             )
             conn.commit()
             conn.close()
             
-            # 4. Remove original unencrypted file from temp path
+            # 4. Remove original unencrypted file
             os.remove(temp_path)
             
-            flash('File uploaded and encrypted securely!', 'success')
+            flash('Image encrypted and stored in vault!', 'success')
+            return redirect(url_for('dashboard'))
             
         except Exception as e:
-            # Cleanup if encryption fails
             if os.path.exists(temp_path):
                 os.remove(temp_path)
             flash(f'Encryption failed: {e}', 'danger')
+            return redirect(request.url)
 
+@app.route('/encrypt_text', methods=['GET', 'POST'])
+def encrypt_text():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+        
+    if request.method == 'GET':
+        return render_template('encrypt_text.html')
+
+    text_data = request.form.get('text_data')
+    secret_key = request.form.get('secret_key')
+    
+    if not text_data or not secret_key:
+        flash('Both text and secret key are required!', 'danger')
+        return redirect(request.url)
+
+    try:
+        # 1. Convert text to bytes
+        text_bytes = text_data.encode('utf-8')
+        
+        # 2. Generate SHA-256 Hash
+        text_hash = generate_sha256_from_bytes(text_bytes)
+        
+        # 3. Encrypt Text using AES
+        from security import encrypt_data
+        encrypted_bytes = encrypt_data(text_bytes, secret_key)
+        
+        # 4. Store in Vault table
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            "INSERT INTO Vault (user_id, data_type, encrypted_data, sha256_hash) VALUES (?, ?, ?, ?)",
+            (session['user_id'], 'text', encrypted_bytes, text_hash)
+        )
+        conn.commit()
+        conn.close()
+        
+        flash('Text message encrypted and stored in vault!', 'success')
         return redirect(url_for('dashboard'))
+        
+    except Exception as e:
+        flash(f'Encryption failed: {e}', 'danger')
+        return redirect(request.url)
 
-@app.route('/download/<int:image_id>', methods=['GET', 'POST'])
-def download(image_id):
+@app.route('/view/<int:item_id>', methods=['GET', 'POST'])
+def view_item(item_id):
     if 'user_id' not in session:
         return redirect(url_for('login'))
         
     conn = get_db_connection()
-    image_record = conn.execute("SELECT * FROM Images WHERE id = ?", (image_id,)).fetchone()
+    item = conn.execute('''
+        SELECT Vault.*, Users.username 
+        FROM Vault 
+        JOIN Users ON Vault.user_id = Users.id 
+        WHERE Vault.id = ?
+    ''', (item_id,)).fetchone()
     conn.close()
     
-    if not image_record:
-        flash("Image disabled or not found.", "danger")
+    if not item:
+        flash("Item not found or access denied.", "danger")
         return redirect(url_for('dashboard'))
 
+    decrypted_content = None
     if request.method == 'POST':
         secret_key = request.form.get('secret_key')
         
         if not secret_key:
-            flash("You must provide the secret key to decrypt.", "danger")
-            return redirect(url_for('download', image_id=image_id))
-            
-        try:
-            # 1. Decrypt Image
-            decrypted_bytes = decrypt_file(image_record['encrypted_image_path'], secret_key)
-            
-            # 2. Generate Hash Again
-            new_hash = generate_sha256_from_bytes(decrypted_bytes)
-            
-            # 3. Compare Hash Values
-            if new_hash == image_record['hash_value']:
-                flash('Integrity Verified! Image successfully decrypted.', 'success')
+            flash("Secret key required for decryption.", "danger")
+        else:
+            try:
+                from security import decrypt_data
+                if item['data_type'] == 'image':
+                    # Decrypt image from file path
+                    decrypted_bytes = decrypt_file(item['encrypted_data'].decode('utf-8') if isinstance(item['encrypted_data'], bytes) else item['encrypted_data'], secret_key)
+                else:
+                    # Decrypt text directly from DB blob
+                    from security import decrypt_data
+                    decrypted_bytes = decrypt_data(item['encrypted_data'], secret_key)
                 
-                # Send the decrypted bytes directly as a file download in memory
-                return send_file(
-                    io.BytesIO(decrypted_bytes),
-                    as_attachment=True,
-                    download_name=image_record['filename'],
-                    mimetype='application/octet-stream'
-                )
-            else:
-                flash('INTEGRITY FAILURE: Tampering detected. File hashes do not match.', 'danger')
-                
-        except ValueError as e:
-            flash('Failed to decrypt. Incorrect Secret Key.', 'danger')
+                # Check integrity
+                new_hash = generate_sha256_from_bytes(decrypted_bytes)
+                if new_hash == item['sha256_hash']:
+                    if item['data_type'] == 'text':
+                        decrypted_content = decrypted_bytes.decode('utf-8')
+                    else:
+                        # For images, return base64 for inline display
+                        decrypted_content = base64.b64encode(decrypted_bytes).decode('utf-8')
+                else:
+                    flash('INTEGRITY FAILURE: Data may have been tampered with.', 'danger')
+            except Exception as e:
+                flash(f'Decryption failed: {e}', 'danger')
             
-    return render_template('download.html', image=image_record)
+    return render_template('view_item.html', item=item, decrypted_content=decrypted_content)
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)

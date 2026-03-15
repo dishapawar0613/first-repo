@@ -21,15 +21,16 @@ def init_db():
         )
     ''')
     
-    # Create Images table
+    # Create Vault table
     cursor.execute('''
-        CREATE TABLE IF NOT EXISTS Images (
+        CREATE TABLE IF NOT EXISTS Vault (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
-            filename TEXT NOT NULL,
-            encrypted_image_path TEXT NOT NULL,
-            hash_value TEXT NOT NULL,
-            upload_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            data_type TEXT CHECK(data_type IN ('image', 'text')) NOT NULL,
+            original_filename TEXT,
+            encrypted_data BLOB NOT NULL,
+            sha256_hash TEXT NOT NULL,
+            upload_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY(user_id) REFERENCES Users(id)
         )
     ''')

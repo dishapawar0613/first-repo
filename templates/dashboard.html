@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row g-4 animate-fade-in pb-5">
+    <!-- Action Cards -->
+    <div class="col-12">
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="glass-card hover-lift h-100">
+                    <div class="card-body p-4 p-xl-5 text-center">
+                        <div class="bg-primary bg-opacity-10 p-3 rounded-circle mx-auto mb-3" style="width: fit-content;">
+                            <i class="bi bi-image fs-1 text-primary"></i>
+                        </div>
+                        <h4 class="text-white fw-bold">Encrypt Image</h4>
+                        <p class="text-muted small mb-4">Upload and encrypt image files securely.</p>
+                        <a href="{{ url_for('upload_image') }}" class="btn btn-premium px-4 py-2">Select Image</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="glass-card hover-lift h-100">
+                    <div class="card-body p-4 p-xl-5 text-center">
+                        <div class="bg-info bg-opacity-10 p-3 rounded-circle mx-auto mb-3" style="width: fit-content;">
+                            <i class="bi bi-file-text fs-1 text-info"></i>
+                        </div>
+                        <h4 class="text-white fw-bold">Encrypt Text</h4>
+                        <p class="text-muted small mb-4">Secure sensitive text or messages.</p>
+                        <a href="{{ url_for('encrypt_text') }}" class="btn btn-premium px-4 py-2">Enter Text</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vault List -->
+    <div class="col-12">
+        <div class="glass-card">
+            <div class="card-body p-4 p-xl-5">
+                <div class="d-flex align-items-center mb-4 pb-2 border-bottom border-secondary border-opacity-25">
+                    <div class="bg-success bg-opacity-10 p-3 rounded-circle me-3">
+                        <i class="bi bi-safe2-fill fs-3 text-success"></i>
+                    </div>
+                    <div>
+                        <h4 class="mb-1 text-white fw-bold">Secure Vault</h4>
+                        <p class="text-muted small mb-0">Discover securely stored files and messages.</p>
+                    </div>
+                    <span class="badge bg-secondary bg-opacity-50 text-light ms-auto rounded-pill px-3 py-2">
+                        {{ items|length }} Items
+                    </span>
+                </div>
+
+                <div class="list-group list-group-flush mt-3">
+                    {% if items %}
+                    {% for item in items %}
+                    <a href="{{ url_for('view_item', item_id=item['id']) }}"
+                        class="list-group-item list-group-item-action list-group-item-glass d-flex align-items-center gap-3 p-3 text-decoration-none mb-2 rounded">
+                        <div class="bg-dark bg-opacity-50 p-3 rounded shadow-sm text-center" style="width:60px;">
+                            {% if item['data_type'] == 'image' %}
+                            <i class="bi bi-image-fill fs-4 text-primary"></i>
+                            {% else %}
+                            <i class="bi bi-file-text-fill fs-4 text-info"></i>
+                            {% endif %}
+                        </div>
+                        <div class="flex-grow-1 overflow-hidden">
+                            <h6 class="mb-1 text-truncate fw-bold">
+                                {{ item['original_filename'] if item['data_type'] == 'image' else 'Encrypted Secure Message' }}
+                            </h6>
+                            <div class="d-flex flex-wrap gap-2 text-muted small mt-2">
+                                <span class="badge bg-dark text-{{ 'primary' if item['data_type'] == 'image' else 'info' }} border border-{{ 'primary' if item['data_type'] == 'image' else 'info' }} border-opacity-25">
+                                    {{ item['data_type']|upper }}
+                                </span>
+                                <span><i class="bi bi-person-fill"></i> {{ item['username'] }}</span>
+                                <span>•</span>
+                                <span><i class="bi bi-clock-fill"></i> {{ item['upload_time'][:16] }}</span>
+                            </div>
+                        </div>
+                        <div class="text-end ps-2">
+                            <button class="btn btn-outline-light btn-sm rounded-circle"
+                                style="width: 35px; height: 35px;"><i class="bi bi-unlock"></i></button>
+                        </div>
+                    </a>
+                    {% endfor %}
+                    {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-folder2-open display-4 text-muted mb-3 d-block"></i>
+                        <h5 class="text-muted">The vault is empty.</h5>
+                        <p class="text-secondary small">Add an image or message to begin.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -31,17 +31,26 @@ def encrypt_file(file_path, key):
     with open(file_path, 'rb') as f:
         data = f.read()
 
+    return encrypt_data(data, key, file_path + ".enc")
+
+def encrypt_data(data, key, output_path=None):
+    """
+    Encrypts data using AES.
+    If output_path is provided, saves to that path.
+    Returns the encrypted data (with IV) if output_path is None, else returns the path.
+    """
     cipher = AES.new(pad_key(key), AES.MODE_CBC)
     encrypted_data = cipher.encrypt(pad(data, AES.block_size))
     
     # Prepend the IV (Initialization Vector) to the encrypted data
     final_data = cipher.iv + encrypted_data
     
-    encrypted_file_path = file_path + ".enc"
-    with open(encrypted_file_path, 'wb') as f:
-        f.write(final_data)
-        
-    return encrypted_file_path
+    if output_path:
+        with open(output_path, 'wb') as f:
+            f.write(final_data)
+        return output_path
+    
+    return final_data
 
 def decrypt_file(encrypted_file_path, key):
     """
@@ -52,9 +61,20 @@ def decrypt_file(encrypted_file_path, key):
         iv = f.read(16) # First 16 bytes are the IV
         encrypted_data = f.read()
         
+    return decrypt_data(iv + encrypted_data, key)
+
+def decrypt_data(encrypted_data_with_iv, key):
+    """
+    Decrypts AES encrypted data.
+    Input should be bytes starting with 16 byte IV.
+    Returns the decrypted data as bytes.
+    """
+    iv = encrypted_data_with_iv[:16]
+    encrypted_data = encrypted_data_with_iv[16:]
+    
     try:
         cipher = AES.new(pad_key(key), AES.MODE_CBC, iv)
         decrypted_data = unpad(cipher.decrypt(encrypted_data), AES.block_size)
         return decrypted_data
     except (ValueError, KeyError) as e:
-        raise ValueError("Incorrect Secret Key or Corrupted File")
+        raise ValueError("Incorrect Secret Key or Corrupted Data")

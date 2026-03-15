@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center animate-fade-in align-items-center min-vh-75 mt-4">
+    <div class="col-md-7 col-lg-6">
+        <div class="glass-card overflow-hidden">
+            <div class="bg-dark bg-opacity-50 text-center py-4 border-bottom border-secondary border-opacity-25 position-relative">
+                <div class="position-absolute top-0 start-0 w-100 h-100" style="background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(16, 185, 129, 0.2)); opacity: 0.5;"></div>
+                <div class="position-relative z-1">
+                    <div class="d-inline-block p-3 rounded-circle bg-dark bg-opacity-75 shadow-lg mb-3 border border-secondary border-opacity-50">
+                        <i class="bi bi-shield-lock-fill display-5 text-gradient-{{ 'primary' if item['data_type'] == 'image' else 'info' }}"></i>
+                    </div>
+                    <h4 class="text-white fw-bold mb-1">Secure {{ item['data_type']|capitalize }}</h4>
+                    <span class="badge bg-secondary bg-opacity-50 text-white rounded-pill px-3 mt-1 fw-normal border border-secondary border-opacity-25">
+                        {{ item['original_filename'] if item['data_type'] == 'image' else 'Encrypted Message' }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="card-body p-4 p-xl-5">
+                {% if decrypted_content %}
+                    <div class="decrypted-content animate-fade-in">
+                        <div class="alert alert-success d-flex align-items-center gap-2 mb-4">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <span>Integrity Verified! Decryption Successful.</span>
+                        </div>
+                        
+                        {% if item['data_type'] == 'image' %}
+                            <div class="text-center mb-4">
+                                <img src="data:image/{{ item['original_filename'].split('.')[-1] }};base64,{{ decrypted_content }}" class="img-fluid rounded shadow-lg border border-secondary border-opacity-25" style="max-height: 400px;">
+                            </div>
+                            <div class="text-center">
+                                <a href="data:application/octet-stream;base64,{{ decrypted_content }}" download="{{ item['original_filename'] }}" class="btn btn-premium px-5 py-3">
+                                    <i class="bi bi-download me-2"></i> Download Original
+                                </a>
+                            </div>
+                        {% else %}
+                            <div class="bg-dark bg-opacity-50 p-4 rounded border border-secondary border-opacity-25 mb-4 shadow-inner">
+                                <pre class="text-white mb-0" style="white-space: pre-wrap; font-family: inherit;">{{ decrypted_content }}</pre>
+                            </div>
+                            <div class="text-center">
+                                <button class="btn btn-outline-info px-4" onclick="copyToClipboard('{{ decrypted_content|e }}')">
+                                    <i class="bi bi-clipboard-check me-2"></i> Copy to Clipboard
+                                </button>
+                            </div>
+                        {% endif %}
+                        
+                        <div class="text-center mt-4">
+                            <a href="{{ url_for('dashboard') }}" class="btn btn-link text-muted"><i class="bi bi-arrow-left me-1"></i> Back to Vault</a>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="alert alert-glass-info d-flex align-items-start gap-3 mb-4 rounded-3 border-0">
+                        <i class="bi bi-shield-check fs-2 text-info mt-1"></i>
+                        <div>
+                            <h6 class="alert-heading fw-bold mb-1 text-white">Verification Protocol Active</h6>
+                            <p class="mb-0 small text-light opacity-75">
+                                This {{ item['data_type'] }} is encrypted with AES-256. Enter the secret key to decrypt and view the contents.
+                            </p>
+                        </div>
+                    </div>
+
+                    <form method="POST" class="mt-2">
+                        <div class="mb-4">
+                            <label for="secret_key" class="form-label text-white fw-medium">Decryption Secret Key</label>
+                            <div class="input-group input-group-lg shadow-sm">
+                                <span class="input-group-text bg-dark border-secondary border-opacity-50 text-warning"><i class="bi bi-key-fill"></i></span>
+                                <input type="password" class="form-control bg-dark text-white border-secondary border-opacity-50" id="secret_key" name="secret_key" placeholder="Enter the secret key..." required>
+                            </div>
+                        </div>
+
+                        <div class="d-flex flex-column gap-3 mt-5">
+                            <button type="submit" class="btn btn-{{ 'primary' if item['data_type'] == 'image' else 'info' }}-premium btn-lg w-100 py-3 fs-5">
+                                <i class="bi bi-unlock-fill me-2"></i> Authenticate & Decrypt
+                            </button>
+                            <a href="{{ url_for('dashboard') }}" class="btn btn-link text-muted text-decoration-none">
+                                <i class="bi bi-arrow-left me-1"></i> Back to Vault
+                            </a>
+                        </div>
+                    </form>
+                {% endif %}
+            </div>
+
+            <div class="card-footer bg-transparent border-top border-secondary border-opacity-25 p-3 text-center">
+                <div class="text-muted small d-flex flex-column gap-1">
+                    <span><i class="bi bi-person text-primary me-1"></i> Owner: <span class="text-light">{{ item['username'] }}</span></span>
+                    <span><i class="bi bi-clock text-info me-1"></i> Added: <span class="text-light">{{ item['upload_time'] }}</span></span>
+                    <span class="text-truncate d-inline-block w-100 mt-1" title="SHA-256 Hash: {{ item['sha256_hash'] }}">
+                        <i class="bi bi-hash text-warning me-1"></i> Integrity: <code class="bg-dark text-info px-2 py-1 rounded">{{ item['sha256_hash'][:20] }}...</code>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function copyToClipboard(text) {
+    navigator.clipboard.writeText(text).then(() => {
+        alert('Decrypted message copied to clipboard!');
+    });
+}
+</script>
+{% endblock %}
