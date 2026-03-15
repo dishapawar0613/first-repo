@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center animate-fade-in align-items-center min-vh-75 mt-4">
+    <div class="col-md-7 col-lg-6">
+        <div class="glass-card overflow-hidden">
+            <!-- Decorative header -->
+            <div
+                class="bg-dark bg-opacity-50 text-center py-4 border-bottom border-secondary border-opacity-25 position-relative">
+                <div class="position-absolute top-0 start-0 w-100 h-100"
+                    style="background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(16, 185, 129, 0.2)); opacity: 0.5;">
+                </div>
+                <div class="position-relative z-1">
+                    <div
+                        class="d-inline-block p-3 rounded-circle bg-dark bg-opacity-75 shadow-lg mb-3 border border-secondary border-opacity-50">
+                        <i class="bi bi-file-earmark-lock2-fill display-5 text-gradient-success"></i>
+                    </div>
+                    <h4 class="text-white fw-bold mb-1">Encrypted Payload</h4>
+                    <span
+                        class="badge bg-secondary bg-opacity-50 text-white rounded-pill px-3 mt-1 fw-normal border border-secondary border-opacity-25">{{
+                        image['filename'] }}</span>
+                </div>
+            </div>
+
+            <div class="card-body p-4 p-xl-5">
+
+                <div class="alert alert-glass-info d-flex align-items-start gap-3 mb-4 rounded-3 border-0">
+                    <i class="bi bi-shield-check fs-2 text-info mt-1"></i>
+                    <div>
+                        <h6 class="alert-heading fw-bold mb-1 text-white">Verification Protocol Active</h6>
+                        <p class="mb-0 small text-light opacity-75">
+                            This payload requires the exact AES key for decryption. Upon success, an automatic SHA-256
+                            integrity check will verify the file has not been altered.
+                        </p>
+                    </div>
+                </div>
+
+                <form method="POST" class="mt-2">
+                    <div class="mb-4">
+                        <label for="secret_key" class="form-label text-white fw-medium">Decryption Secret Key</label>
+                        <div class="input-group input-group-lg shadow-sm">
+                            <span class="input-group-text bg-dark border-secondary border-opacity-50 text-warning"><i
+                                    class="bi bi-key-fill"></i></span>
+                            <input type="password"
+                                class="form-control bg-dark text-white border-secondary border-opacity-50"
+                                id="secret_key" name="secret_key" placeholder="Enter the 256-bit AES key..." required>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-column gap-3 mt-5">
+                        <button type="submit" class="btn btn-success-premium btn-lg w-100 py-3 fs-5">
+                            <i class="bi bi-unlock-fill me-2"></i> Authenticate & Download
+                        </button>
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-link text-muted text-decoration-none">
+                            <i class="bi bi-arrow-left me-1"></i> Back to Vault
+                        </a>
+                    </div>
+                </form>
+            </div>
+
+            <div class="card-footer bg-transparent border-top border-secondary border-opacity-25 p-3 text-center">
+                <div class="text-muted small d-flex flex-column gap-1">
+                    <span><i class="bi bi-cloud-arrow-up text-primary me-1"></i> Uploaded: <span class="text-light">{{
+                            image['upload_date'] }}</span></span>
+                    <span class="text-truncate d-inline-block w-100 mt-1"
+                        title="Full SHA-256 Hash: {{ image['hash_value'] }}">
+                        <i class="bi bi-hash text-warning me-1"></i> Signature: <code
+                            class="bg-dark text-info px-2 py-1 rounded">{{ image['hash_value'][:20] }}...</code>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
